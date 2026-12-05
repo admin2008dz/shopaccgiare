@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopAccGiaRe - Gaming Store</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;
+ background:#f3f7fd;color:#17345d
+}
+header{
+ background:white;padding:18px 7%;
+ display:flex;justify-content:space-between;
+ align-items:center;box-shadow:0 2px 12px #dce7f5;
+ position:sticky;top:0;z-index:5
+}
+.logo{font-size:23px;font-weight:bold;color:#1769e0}
+nav a{margin-left:20px;text-decoration:none;color:#345477}
+.hero{
+ margin:30px auto;padding:55px 25px;
+ max-width:1100px;border-radius:22px;
+ background:linear-gradient(120deg,#dcecff,#f8fbff);
+ text-align:center
+}
+.hero h1{font-size:36px;color:#1555ad}
+.hero p{color:#617895}
+.btn{
+ background:#1769e0;color:white;border:0;
+ padding:12px 22px;border-radius:9px;
+ cursor:pointer;font-weight:bold
+}
+main{max-width:1100px;margin:auto;padding:20px}
+.tools{
+ display:flex;gap:10px;flex-wrap:wrap;
+ margin:20px 0
+}
+input,select{
+ padding:12px;border:1px solid #d5e2f2;
+ border-radius:9px;background:white
+}
+input{flex:1;min-width:180px}
+.products{
+ display:grid;grid-template-columns:
+ repeat(auto-fit,minmax(230px,1fr));gap:20px
+}
+.card{
+ background:white;border-radius:15px;
+ overflow:hidden;box-shadow:0 4px 15px #dce7f5;
+ transition:.2s
+}
+.card:hover{transform:translateY(-4px)}
+.card img{
+ width:100%;height:155px;object-fit:cover
+}
+.info{padding:16px}
+.tag{color:#1769e0;font-size:12px;font-weight:bold}
+.price{font-size:19px;color:#1769e0;font-weight:bold}
+.card button{width:100%;margin-top:10px}
+footer{
+ margin-top:60px;background:#153b70;
+ color:white;text-align:center;padding:30px
+}
+@media(max-width:600px){
+ header{padding:15px;flex-wrap:wrap;gap:10px}
+ nav a{margin-left:8px;font-size:13px}
+ .hero h1{font-size:27px}
+}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">🎮 ShopAccGiaRe</div>
+ <nav>
+  <a href="#">Trang chủ</a>
+  <a href="#shop">Sản phẩm</a>
+  <a href="#contact">Liên hệ</a>
+ </nav>
+</header>
+
+<section class="hero">
+ <h1>SHOPACCGIARE</h1>
+ <p>Khám phá thế giới Roblox & Free Fire</p>
+ <a href="#shop"><button class="btn">Khám phá ngay</button></a>
+</section>
+
+<main id="shop">
+ <h2>Danh sách sản phẩm</h2>
+ <div class="tools">
+  <input id="search" placeholder="Tìm kiếm sản phẩm..."
+   oninput="render()">
+  <select id="category" onchange="render()">
+   <option value="all">Tất cả game</option>
+   <option value="Roblox">Roblox</option>
+   <option value="Free Fire">Free Fire</option>
+  </select>
+  <select id="sort" onchange="render()">
+   <option value="default">Sắp xếp</option>
+   <option value="asc">Giá thấp đến cao</option>
+   <option value="desc">Giá cao đến thấp</option>
+  </select>
+ </div>
+ <div class="products" id="products"></div>
+</main>
+
+<footer id="contact">
+ <h3>ShopAccGiaRe</h3>
+ <p>Gaming Store - Roblox & Free Fire</p>
+ <p>Liên hệ hỗ trợ: Thêm kênh liên hệ chính thức</p>
+ <small>© 2026 ShopAccGiaRe</small>
+</footer>
+
+<script>
+const items=[
+ {name:"Sản phẩm Roblox mẫu 01",game:"Roblox",
+  price:50000,desc:"Sản phẩm demo",
+  img:"https://placehold.co/600x350/dcecff/1769e0?text=ROBLOX"},
+ {name:"Sản phẩm Roblox mẫu 02",game:"Roblox",
+  price:100000,desc:"Sản phẩm demo",
+  img:"https://placehold.co/600x350/dcecff/1769e0?text=ROBLOX"},
+ {name:"Sản phẩm Free Fire mẫu 01",game:"Free Fire",
+  price:80000,desc:"Sản phẩm demo",
+  img:"https://placehold.co/600x350/e4efff/1769e0?text=FREE+FIRE"},
+ {name:"Sản phẩm Free Fire mẫu 02",game:"Free Fire",
+  price:150000,desc:"Sản phẩm demo",
+  img:"https://placehold.co/600x350/e4efff/1769e0?text=FREE+FIRE"}
+];
+
+function render(){
+ let q=document.getElementById("search").value.toLowerCase();
+ let c=document.getElementById("category").value;
+ let s=document.getElementById("sort").value;
+ let data=items.filter(x=>
+  x.name.toLowerCase().includes(q)&&
+  (c==="all"||x.game===c)
+ );
+ if(s==="asc")data.sort((a,b)=>a.price-b.price);
+ if(s==="desc")data.sort((a,b)=>b.price-a.price);
+
+ document.getElementById("products").innerHTML=
+ data.map((x,i)=>`
+ <div class="card">
+  <img src="${x.img}" alt="${x.game}">
+  <div class="info">
+   <div class="tag">${x.game.toUpperCase()}</div>
+   <h3>${x.name}</h3>
+   <p>${x.desc}</p>
+   <div class="price">${x.price.toLocaleString("vi-VN")}đ</div>
+   <button class="btn" onclick="detail(${items.indexOf(x)})">
+    Xem chi tiết
+   </button>
+  </div>
+ </div>`).join("")||
+ '<p>Không tìm thấy sản phẩm.</p>';
+}
+function detail(i){
+ alert(items[i].name+"\nGiá: "+
+ items[i].price.toLocaleString("vi-VN")+"đ"+
+ "\nĐây là sản phẩm minh họa.");
+}
+render();
+</script>
+</body>
+</html>
