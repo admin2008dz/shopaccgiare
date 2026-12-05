@@ -288,6 +288,26 @@ function detail(i){
 }
 render();
 </script>
+<div id="auth-bar" style="position: fixed; top: 14px; right: 20px; z-index: 99999; background: #fff; padding: 8px 14px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.12);">
+  <span id="user-status">Chưa đăng nhập</span>
+  <button id="open-auth-btn" type="button">Đăng nhập / Tạo tài khoản</button>
+  <button id="logout-btn" type="button" style="display:none;">Đăng xuất</button>
+</div>
+
+<div id="auth-modal" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100000; align-items: center; justify-content: center;">
+  <div style="background: #fff; padding: 24px; border-radius: 10px; width: 320px; max-width: 90%;">
+    <h3 id="auth-title" style="margin-top: 0;">Đăng nhập</h3>
+    <input id="auth-email" type="email" placeholder="Email" style="width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box;" />
+    <input id="auth-password" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)" style="width: 100%; padding: 8px; margin-bottom: 12px; box-sizing: border-box;" />
+    <button id="submit-auth-btn" type="button" style="width: 100%; padding: 9px; cursor: pointer;">Xác nhận</button>
+    <div style="margin-top: 10px; display: flex; justify-content: space-between; font-size: 13px;">
+      <a href="#" id="toggle-mode-link">Chuyển sang Tạo tài khoản</a>
+      <a href="#" id="close-auth-btn">Đóng</a>
+    </div>
+    <p id="auth-error" style="color: #d93025; font-size: 13px; margin: 8px 0 0;"></p>
+  </div>
+</div>
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
   import {
@@ -310,6 +330,63 @@ render();
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
+
+  let isRegisterMode = false;
+  const modal = document.getElementById("auth-modal");
+  const titleEl = document.getElementById("auth-title");
+  const toggleLink = document.getElementById("toggle-mode-link");
+  const errorEl = document.getElementById("auth-error");
+  const statusEl = document.getElementById("user-status");
+  const openBtn = document.getElementById("open-auth-btn");
+  const logoutBtn = document.getElementById("logout-btn");
+
+  openBtn.onclick = () => {
+    errorEl.textContent = "";
+    modal.style.display = "flex";
+  };
+
+  document.getElementById("close-auth-btn").onclick = (e) => {
+    e.preventDefault();
+    modal.style.display = "none";
+  };
+
+  toggleLink.onclick = (e) => {
+   e.preventDefault();
+    isRegisterMode = !isRegisterMode;
+    titleEl.textContent = isRegisterMode ? "Tạo tài khoản" : "Đăng nhập";
+    toggleLink.textContent = isRegisterMode ? "Chuyển sang Đăng nhập" : "Chuyển sang Tạo tài khoản";
+    errorEl.textContent = "";
+  };
+
+  document.getElementById("submit-auth-btn").onclick = async () => {
+    const email = document.getElementById("auth-email").value.trim();
+    const password = document.getElementById("auth-password").value;
+    errorEl.textContent = "";
+    try {
+      if (isRegisterMode) {
+        await createUserWithEmailAndPassword(auth, email, password);
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
+      modal.style.display = "none";
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+  };
+
+  logoutBtn.onclick = () => signOut(auth);
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      statusEl.textContent = "Xin chào, " + user.email;
+      openBtn.style.display = "none";
+      logoutBtn.style.display = "inline-block";
+    } else {
+      statusEl.textContent = "Chưa đăng nhập";
+      openBtn.style.display = "inline-block";
+      logoutBtn.style.display = "none";
+    }
+  });
 </script>
 </body>
 </html>
