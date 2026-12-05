@@ -732,6 +732,10 @@ render();
     document.getElementById("open-deposit-btn").onclick = () => window.openDepositModal();
     document.getElementById("open-history-btn").onclick = () => window.openOrderHistory();
   }
+  const ACCOUNT_STOCK = {
+  "Tên gói hoặc sản phẩm 1": "tk_acc1 | mk_123456 | ghi_chu",
+  "Tên gói hoặc sản phẩm 2": "tk_acc2 | mk_654321 | ghi_chu"
+};
   window.openCheckout = async function (name, priceText) {
     if (!currentUser) {
       alert("Vui lòng đăng nhập trước khi mua!");
@@ -740,10 +744,11 @@ render();
 
     // Lấy số dư mới nhất từ Firestore trước khi mở thanh toán
     const snap = await getDoc(doc(db, "users", currentUser.uid));
-    currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
+    const accountInfo = ACCOUNT_STOCK[name] || "Đang cập nhật tài khoản, liên hệ admin.";
+   currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
    renderBalanceBox(currentBalance);
     const price = parseMoney(priceText);
-   selectedOrder = { name, price };
+   selectedOrder = { name, price, accountInfo };
 
     document.getElementById("co-name").textContent = name;
     document.getElementById("co-price").textContent = fmtMoney(price);
