@@ -690,6 +690,7 @@ render();
   }
 
   const parseMoney = (txt) => parseInt(String(txt || "").replace(/[^\d]/g, ""), 10) || 0;
+  const fmtMoney = (n) => Number(n || 0).toLocaleString("vi-VN") + "đ";
  function renderBalanceBox(amount) {
     currentBalance = Number(amount || 0);
     let box = document.getElementById("user-balance-box");
