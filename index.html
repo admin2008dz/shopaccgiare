@@ -690,7 +690,38 @@ render();
   }
 
   const parseMoney = (txt) => parseInt(String(txt || "").replace(/[^\d]/g, ""), 10) || 0;
-  const fmtMoney = (num) => Number(num || 0).toLocaleString("vi-VN") + "đ";
+  function renderBalanceBox(amount) {
+  currentBalance = Number(amount || 0);
+  let box = document.getElementById("user-balance-box");
+
+  if (!currentUser) {
+    if (box) box.style.display = "none";
+    return;
+  }
+
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "user-balance-box";
+    box.style.cssText = [
+      "position: fixed",
+      "top: 16px",
+      "right: 16px",
+      "z-index: 999998",
+      "background: #ffffff",
+      "color: #111827",
+      "border: 1px solid #d1d5db",
+      "border-radius: 10px",
+      "padding: 8px 14px",
+      "font-size: 14px",
+      "font-weight: 700",
+      "box-shadow: 0 4px 12px rgba(0,0,0,0.12)"
+    ].join(";");
+    document.body.appendChild(box);
+  }
+
+  box.style.display = "block";
+  box.innerHTML = `Số dư: <span style="color:#16a34a;">${fmtMoney(currentBalance)}</span>`;
+}
 
   window.openCheckout = async function (name, priceText) {
     if (!currentUser) {
@@ -701,7 +732,7 @@ render();
     // Lấy số dư mới nhất từ Firestore trước khi mở thanh toán
     const snap = await getDoc(doc(db, "users", currentUser.uid));
     currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
-
+   renderBalanceBox(currentBalance);
     const price = parseMoney(priceText);
    selectedOrder = { name, price };
 
@@ -743,19 +774,22 @@ render();
     const nextBal = latestBal - selectedOrder.price;
     await updateDoc(userRef, { balance: nextBal });
     currentBalance = nextBal;
+   renderBalanceBox(nextBal);
     document.getElementById("checkout-modal").style.display = "none";
     alert("Thanh toán thành công! Số dư còn lại: " + fmtMoney(nextBal));
   };
 
   onAuthStateChanged(auth, async (user) => {
-    currentUser = user || null;
-    if (user) {
-      const snap = await getDoc(doc(db, "users", user.uid));
-      currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
-    } else {
-      currentBalance = 0;
-    }
-  });
+  currentUser = user || null;
+  if (user) {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
+    renderBalanceBox(currentBalance);
+  } else {
+    currentBalance = 0;
+    renderBalanceBox(0);
+  }
+});
 </script>
 </body>
 </html>
