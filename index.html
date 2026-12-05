@@ -647,7 +647,7 @@ render();
  <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
   import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-  import { getFirestore, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, updateDoc, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyBfRfqdvWr_-gRga1dtLixUuQtwHB4cFVE",
@@ -690,39 +690,45 @@ render();
   }
 
   const parseMoney = (txt) => parseInt(String(txt || "").replace(/[^\d]/g, ""), 10) || 0;
-  function renderBalanceBox(amount) {
-  currentBalance = Number(amount || 0);
-  let box = document.getElementById("user-balance-box");
+ function renderBalanceBox(amount) {
+    currentBalance = Number(amount || 0);
+    let box = document.getElementById("user-balance-box");
 
-  if (!currentUser) {
-    if (box) box.style.display = "none";
-    return;
+    if (!currentUser) {
+      if (box) box.style.display = "none";
+      return;
+    }
+
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "user-balance-box";
+      box.style.cssText = [
+        "position: fixed",
+        "top: 16px",
+        "right: 16px",
+        "z-index: 999998",
+        "background: #ffffff",
+        "color: #111827",
+        "border: 1px solid #d1d5db",
+        "border-radius: 10px",
+        "padding: 8px 14px",
+        "font-size: 14px",
+        "font-weight: 700",
+        "box-shadow: 0 4px 12px rgba(0,0,0,0.12)",
+        "display: flex",
+        "align-items: center",
+        "gap: 8px"
+      ].join(";");
+      document.body.appendChild(box);
+    }
+
+    box.style.display = "flex";
+    box.innerHTML = `
+      <span>Số dư: <span style="color:#16a34a;">${fmtMoney(currentBalance)}</span></span>
+      <button id="open-deposit-btn" type="button" style="padding:4px 10px; background:#d82d8b; color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer; font-size:12px;">Nạp tiền</button>
+    `;
+    document.getElementById("open-deposit-btn").onclick = () => window.openDepositModal();
   }
-
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "user-balance-box";
-    box.style.cssText = [
-      "position: fixed",
-      "top: 16px",
-      "right: 16px",
-      "z-index: 999998",
-      "background: #ffffff",
-      "color: #111827",
-      "border: 1px solid #d1d5db",
-      "border-radius: 10px",
-      "padding: 8px 14px",
-      "font-size: 14px",
-      "font-weight: 700",
-      "box-shadow: 0 4px 12px rgba(0,0,0,0.12)"
-    ].join(";");
-    document.body.appendChild(box);
-  }
-
-  box.style.display = "block";
-  box.innerHTML = `Số dư: <span style="color:#16a34a;">${fmtMoney(currentBalance)}</span>`;
-}
-
   window.openCheckout = async function (name, priceText) {
     if (!currentUser) {
       alert("Vui lòng đăng nhập trước khi mua!");
@@ -778,7 +784,102 @@ render();
     document.getElementById("checkout-modal").style.display = "none";
     alert("Thanh toán thành công! Số dư còn lại: " + fmtMoney(nextBal));
   };
+  const QR_CONFIG = {
+    qrImageUrl: "./qr-nap.jpg",
+    holderName: "NGUYEN MINH QUANG",
+    maskedAccount: "*******758",
+    channelLabel: "MoMo / VietQR / Napas 247"
+  };
 
+  function getDepositMemo() {
+    if (!currentUser) return "";
+    return "NAP " + currentUser.uid.slice(0, 8).toUpperCase();
+  }
+
+  if (!document.getElementById("deposit-modal")) {
+    const depDiv = document.createElement("div");
+    depDiv.id = "deposit-modal";
+    depDiv.style.cssText = "display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:999999; align-items:center; justify-content:center; padding:16px;";
+    depDiv.innerHTML = `
+      <div style="background:#fff; width:100%; max-width:410px; max-height:90vh; overflow-y:auto; border-radius:12px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+        <h3 style="margin:0 0 12px;">Nạp tiền qua mã QR</h3>
+
+        <div style="text-align:center; margin-bottom:12px;">
+          <img src="${QR_CONFIG.qrImageUrl}" alt="QR Nạp tiền" style="width:220px; max-width:100%; border-radius:10px; border:1px solid #e5e7eb; display:inline-block;" />
+        </div>
+
+        <div style="background:#fdf2f8; border:1px solid #fbcfe8; padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.6; margin-bottom:12px;">
+          <div>Kênh: <strong>${QR_CONFIG.channelLabel}</strong></div>
+          <div>Chủ tài khoản: <strong>${QR_CONFIG.holderName}</strong></div>
+          <div>Số tài khoản: <strong>${QR_CONFIG.maskedAccount}</strong></div>
+          <div>Nội dung CK: <strong id="dep-memo" style="color:#be185d;">--</strong></div>
+        </div>
+
+        <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px;">Số tiền bạn đã chuyển (VNĐ):</label>
+        <input id="dep-amount" type="number" min="1000" step="1000" value="20000" style="width:100%; padding:9px; border:1px solid #d1d5db; border-radius:8px; box-sizing:border-box; margin-bottom:8px;" />
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <button type="button" class="dep-preset" data-val="10000" style="padding:5px 10px; cursor:pointer;">10.000đ</button>
+          <button type="button" class="dep-preset" data-val="20000" style="padding:5px 10px; cursor:pointer;">20.000đ</button>
+          <button type="button" class="dep-preset" data-val="50000" style="padding:5px 10px; cursor:pointer;">50.000đ</button>
+          <button type="button" class="dep-preset" data-val="100000" style="padding:5px 10px; cursor:pointer;">100.000đ</button>
+        </div>
+
+        <p id="dep-msg" style="margin:8px 0 0; font-size:13px; color:#d93025;"></p>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button id="dep-cancel" type="button" style="flex:1; padding:9px; cursor:pointer;">Đóng</button>
+          <button id="dep-submit" type="button" style="flex:1; padding:9px; background:#16a34a; color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Tôi đã chuyển</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(depDiv);
+
+    depDiv.querySelectorAll(".dep-preset").forEach((btn) => {
+      btn.onclick = () => {
+        document.getElementById("dep-amount").value = btn.dataset.val;
+      };
+    });
+
+    document.getElementById("dep-cancel").onclick = () => {
+      depDiv.style.display = "none";
+    };
+
+    document.getElementById("dep-submit").onclick = async () => {
+      if (!currentUser) return;
+      const amt = Number(document.getElementById("dep-amount").value || 0);
+      const msgEl = document.getElementById("dep-msg");
+      if (amt < 1000) {
+        msgEl.style.color = "#d93025";
+        msgEl.textContent = "Vui lòng nhập số tiền tối thiểu 1.000đ.";
+        return;
+      }
+
+      await addDoc(collection(db, "deposits"), {
+        uid: currentUser.uid,
+        email: currentUser.email || "",
+        amount: amt,
+        memo: getDepositMemo(),
+        method: QR_CONFIG.channelLabel,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+
+      msgEl.style.color = "#16a34a";
+      msgEl.textContent = "Đã gửi yêu cầu nạp " + fmtMoney(amt) + ". Vui lòng chờ admin duyệt cộng tiền.";
+    };
+  }
+
+  window.openDepositModal = function () {
+    if (!currentUser) {
+      alert("Vui lòng đăng nhập trước khi nạp tiền!");
+      return;
+    }
+    const memoEl = document.getElementById("dep-memo");
+    if (memoEl) memoEl.textContent = getDepositMemo();
+    document.getElementById("dep-msg").textContent = "";
+    document.getElementById("deposit-modal").style.display = "flex";
+  };
   onAuthStateChanged(auth, async (user) => {
   currentUser = user || null;
   if (user) {
