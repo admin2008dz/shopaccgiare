@@ -732,10 +732,10 @@ render();
     document.getElementById("open-deposit-btn").onclick = () => window.openDepositModal();
     document.getElementById("open-history-btn").onclick = () => window.openOrderHistory();
   }
-  const ACCOUNT_STOCK = {
-  "Random Acc BloxFruit LV Max": "TK: acc_blox_02 | MK: QUANGDZHH",
-  "Random Acc BloxFruit LV Max": "TK: acc_blox_01 | MK: QUANGDZVL",
-  "Random Acc BloxFruit LV Max": "TK: acc_blox_05 | MK: QUANGDZKK",
+ const ACCOUNT_STOCK = {
+  "Random Acc BloxFruit LV Max - Gói 1": "TK: acc_bf_g1 | MK: pass123456",
+  "Random Acc BloxFruit LV Max - Gói 2": "TK: acc_bf_g2 | MK: pass123456",
+  "Random Acc BloxFruit LV Max - Gói 3": "TK: acc_bf_g3 | MK: pass123456"
 };
   window.openCheckout = async function (name, priceText) {
     if (!currentUser) {
@@ -793,6 +793,7 @@ render();
       email: currentUser.email || "",
       itemName: selectedOrder.name,
       price: selectedOrder.price,
+    accountInfo: selectedOrder.accountInfo,
       balanceAfter: nextBal,
       status: "paid",
       createdAt: serverTimestamp()
@@ -956,6 +957,7 @@ if (histBtn) histBtn.click();};
           <div>Giá: <strong style="color:#d93025;">${fmtMoney(o.price)}</strong> | Còn lại: <strong>${fmtMoney(o.balanceAfter)}</strong></div>
           <div style="font-size:12px; color:#6b7280;">Thời gian: ${timeStr}</div>
         </div>
+        <div style="margin-top:6px; padding:6px 8px; background:#f0fdf4; border:1px solid #86efac; border-radius:6px; color:#166534; font-size:13px; font-weight:600;">Thông tin tài khoản: ${o.accountInfo || "Đang cập nhật tài khoản"}</div>
       `;
     }).join("");
   };
