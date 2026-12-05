@@ -544,6 +544,20 @@ render();
       <button id="close-sub-modal" type="button" style="padding:6px 12px; cursor:pointer;">Đóng</button>
     </div>
     <div id="sub-grid-container" class="sub-grid"></div>
+   <div id="checkout-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:999999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#fff; width:100%; max-width:380px; border-radius:12px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+    <h3 style="margin:0 0 12px;">Thanh toán</h3>
+    <p id="co-name" style="margin:6px 0; font-weight:700;"></p>
+    <p style="margin:6px 0;">Giá: <strong id="co-price" style="color:#d93025;">0đ</strong></p>
+    <p style="margin:6px 0;">Số dư hiện tại: <strong id="co-bal" style="color:#1a56db;">0đ</strong></p>
+    <p style="margin:6px 0;">Sau thanh toán: <strong id="co-after">0đ</strong></p>
+    <p id="co-err" style="margin:8px 0 0; color:#d93025; font-size:13px;"></p>
+    <div style="display:flex; gap:10px; margin-top:14px;">
+      <button id="co-cancel" type="button" style="flex:1; padding:9px; cursor:pointer;">Hủy</button>
+      <button id="co-pay" type="button" style="flex:1; padding:9px; background:#16a34a; color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Xác nhận mua</button>
+    </div>
+  </div>
+</div>
   </div>
 </div>
 
@@ -584,7 +598,7 @@ render();
           </div>
           <div class="sub-title">${item.name}</div>
           <div class="sub-price">${item.price}</div>
-          <button type="button" class="sub-buy-btn" onclick="alert('Đã chọn: ${item.name.replace(/'/g, "")} - ${item.price}')">
+          <button type="button" class="sub-buy-btn" onclick="openCheckout('${item.name.replace(/'/g, "")}', '${item.price}')">
             Mua
           </button>
         </div>
@@ -629,6 +643,119 @@ render();
       }
     }, true);
   })();
+</script>
+ <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+  import { getFirestore, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBfRfqdvWr_-gRga1dtLixUuQtwHB4cFVE",
+    authDomain: "shopaccgiare-71bcc.firebaseapp.com",
+    projectId: "shopaccgiare-71bcc",
+    storageBucket: "shopaccgiare-71bcc.firebasestorage.app",
+    messagingSenderId: "181760148127",
+    appId: "1:181760148127:web:02e2863ea44c25427698aa",
+    measurementId: "G-RZE13LG3H8"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  let currentUser = null;
+  let currentBalance = 0;
+  let selectedOrder = null;
+
+  // Tạo sẵn modal thanh toán nếu chưa có trong HTML
+  if (!document.getElementById("checkout-modal")) {
+    const coDiv = document.createElement("div");
+    coDiv.id = "checkout-modal";
+    coDiv.style.cssText = "display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:999999; align-items:center; justify-content:center; padding:16px;";
+    coDiv.innerHTML = `
+      <div style="background:#fff; width:100%; max-width:380px; border-radius:12px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+        <h3 style="margin:0 0 12px;">Thanh toán</h3>
+        <p id="co-name" style="margin:6px 0; font-weight:700;"></p>
+        <p style="margin:6px 0;">Giá: <strong id="co-price" style="color:#d93025;">0đ</strong></p>
+        <p style="margin:6px 0;">Số dư hiện tại: <strong id="co-bal" style="color:#1a56db;">0đ</strong></p>
+        <p style="margin:6px 0;">Sau thanh toán: <strong id="co-after">0đ</strong></p>
+        <p id="co-err" style="margin:8px 0 0; color:#d93025; font-size:13px;"></p>
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button id="co-cancel" type="button" style="flex:1; padding:9px; cursor:pointer;">Hủy</button>
+          <button id="co-pay" type="button" style="flex:1; padding:9px; background:#16a34a; color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Xác nhận mua</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(coDiv);
+  }
+
+  const parseMoney = (txt) => parseInt(String(txt || "").replace(/[^\d]/g, ""), 10) || 0;
+  const fmtMoney = (num) => Number(num || 0).toLocaleString("vi-VN") + "đ";
+
+  window.openCheckout = async function (name, priceText) {
+    if (!currentUser) {
+      alert("Vui lòng đăng nhập trước khi mua!");
+      return;
+    }
+
+    // Lấy số dư mới nhất từ Firestore trước khi mở thanh toán
+    const snap = await getDoc(doc(db, "users", currentUser.uid));
+    currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
+
+    const price = parseMoney(priceText);
+   selectedOrder = { name, price };
+
+    document.getElementById("co-name").textContent = name;
+    document.getElementById("co-price").textContent = fmtMoney(price);
+    document.getElementById("co-bal").textContent = fmtMoney(currentBalance);
+    document.getElementById("co-err").textContent = "";
+
+    const payBtn = document.getElementById("co-pay");
+    if (currentBalance < price) {
+      document.getElementById("co-after").textContent = "Không đủ số dư";
+      document.getElementById("co-err").textContent = "Số dư không đủ để thanh toán.";
+      payBtn.disabled = true;
+    } else {
+      document.getElementById("co-after").textContent = fmtMoney(currentBalance - price);
+      payBtn.disabled = false;
+    }
+
+    const subModal = document.getElementById("sub-items-modal");
+    if (subModal) subModal.style.display = "none";
+    document.getElementById("checkout-modal").style.display = "flex";
+  };
+
+  document.getElementById("co-cancel").onclick = () => {
+    document.getElementById("checkout-modal").style.display = "none";
+  };
+
+  document.getElementById("co-pay").onclick = async () => {
+    if (!currentUser || !selectedOrder) return;
+    const userRef = doc(db, "users", currentUser.uid);
+    const snap = await getDoc(userRef);
+    const latestBal = Number(snap.exists() ? snap.data().balance || 0 : 0);
+
+    if (latestBal < selectedOrder.price) {
+      document.getElementById("co-err").textContent = "Số dư không đủ.";
+      return;
+    }
+
+    const nextBal = latestBal - selectedOrder.price;
+    await updateDoc(userRef, { balance: nextBal });
+    currentBalance = nextBal;
+    document.getElementById("checkout-modal").style.display = "none";
+    alert("Thanh toán thành công! Số dư còn lại: " + fmtMoney(nextBal));
+  };
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user || null;
+    if (user) {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      currentBalance = snap.exists() ? Number(snap.data().balance || 0) : 0;
+    } else {
+      currentBalance = 0;
+    }
+  });
 </script>
 </body>
 </html>
