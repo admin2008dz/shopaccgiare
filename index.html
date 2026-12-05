@@ -794,8 +794,10 @@ render();
     currentBalance = nextBal;
    renderBalanceBox(nextBal);
     document.getElementById("checkout-modal").style.display = "none";
-    alert("Thanh toán thành công! Số dư còn lại: " + fmtMoney(nextBal));
-  };
+    const histModal = document.getElementById("order-history-modal");
+if (histModal) histModal.style.display = "flex";
+const histBtn = document.getElementById("open-history-btn");
+if (histBtn) histBtn.click();
   const QR_CONFIG = {
     qrImageUrl: "./atm.jpg",
     holderName: "NGUYEN MINH QUANG",
